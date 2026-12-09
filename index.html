@@ -1,0 +1,541 @@
+
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#0b1020">
+<title>SyncText - Twój schowek</title>
+
+<style>
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+body {
+    min-height: 100vh;
+    background: #0b1020;
+    color: #fff;
+    font-family: Arial, sans-serif;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 20px;
+}
+
+.container {
+    width: 100%;
+    max-width: 700px;
+    background: #151d32;
+    padding: 30px;
+    border-radius: 22px;
+    border: 1px solid #293650;
+    box-shadow: 0 15px 50px #0006;
+}
+
+.logo {
+    text-align: center;
+    font-size: 34px;
+    font-weight: bold;
+    margin-bottom: 10px;
+}
+
+.logo span {
+    color: #818cf8;
+}
+
+.subtitle {
+    text-align: center;
+    color: #9caac4;
+    margin-bottom: 25px;
+}
+
+.status {
+    background: #0b1223;
+    border: 1px solid #293650;
+    padding: 12px;
+    border-radius: 10px;
+    text-align: center;
+    color: #fbbf24;
+    font-size: 14px;
+    margin-bottom: 18px;
+}
+
+.label {
+    color: #aebbd2;
+    font-size: 14px;
+    margin-bottom: 10px;
+    display: block;
+}
+
+textarea {
+    width: 100%;
+    min-height: 280px;
+    resize: vertical;
+    background: #0b1223;
+    border: 1px solid #34425e;
+    border-radius: 13px;
+    padding: 18px;
+    color: white;
+    font-size: 16px;
+    line-height: 1.6;
+    outline: none;
+    font-family: Arial, sans-serif;
+}
+
+textarea:focus {
+    border-color: #818cf8;
+}
+
+textarea::placeholder {
+    color: #65738e;
+}
+
+.buttons {
+    display: flex;
+    gap: 10px;
+    margin-top: 15px;
+}
+
+button {
+    flex: 1;
+    border: none;
+    border-radius: 11px;
+    padding: 15px 10px;
+    font-size: 14px;
+    font-weight: bold;
+    color: white;
+    cursor: pointer;
+    transition: 0.2s;
+}
+
+button:hover {
+    filter: brightness(1.15);
+    transform: translateY(-2px);
+}
+
+button:active {
+    transform: scale(0.98);
+}
+
+.copy {
+    background: #6366f1;
+}
+
+.clear {
+    background: #dc3545;
+}
+
+.share {
+    background: #16865c;
+}
+
+.room-info {
+    margin-top: 20px;
+    padding: 13px;
+    background: #0b1223;
+    border-radius: 10px;
+    color: #8493ad;
+    font-size: 12px;
+    text-align: center;
+    overflow-wrap: anywhere;
+}
+
+.footer {
+    text-align: center;
+    color: #65738e;
+    font-size: 12px;
+    margin-top: 22px;
+}
+
+@media(max-width: 480px) {
+    .container {
+        padding: 20px;
+    }
+
+    .logo {
+        font-size: 29px;
+    }
+
+    textarea {
+        min-height: 240px;
+    }
+
+    button {
+        font-size: 13px;
+        padding: 14px 6px;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <div class="logo">⚡ Sync<span>Text</span></div>
+
+    <p class="subtitle">
+        Twój schowek między komputerem a telefonem
+    </p>
+
+    <div class="status" id="status">
+        🟡 Łączenie z serwerem...
+    </div>
+
+    <label class="label" for="text">
+        📝 Twój tekst
+    </label>
+
+    <textarea
+        id="text"
+        placeholder="Wpisz lub wklej tutaj tekst...&#10;&#10;Tekst automatycznie pojawi się na drugim urządzeniu."
+        maxlength="100000"
+        disabled
+    ></textarea>
+
+    <div class="buttons">
+        <button class="copy" onclick="copyText()">
+            📋 Kopiuj
+        </button>
+
+        <button class="clear" onclick="clearText()">
+            🗑 Wyczyść
+        </button>
+    </div>
+
+    <div class="buttons">
+        <button class="share" onclick="shareLink()">
+            🔗 Udostępnij schowek
+        </button>
+    </div>
+
+    <div class="room-info">
+        🔐 Twój prywatny pokój synchronizacji
+        <br><br>
+        ID: <span id="roomId">Ładowanie...</span>
+    </div>
+
+    <div class="footer">
+        SyncText © 2026 • Synchronizacja w czasie rzeczywistym
+    </div>
+
+</div>
+
+<!-- FIREBASE SDK -->
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+
+<script>
+
+// ==========================================
+// 1. KONFIGURACJA FIREBASE
+// ==========================================
+
+const firebaseConfig = {
+    apiKey: "AIzaSyCn3qwmTFKwqcKQ4wOfNaKAAzZ_NJOWffY",
+    authDomain: "aplikacja-86e02.firebaseapp.com",
+    databaseURL: "https://aplikacja-86e02-default-rtdb.europe-west1.firebasedatabase.app",
+    projectId: "aplikacja-86e02",
+    storageBucket: "aplikacja-86e02.firebasestorage.app",
+    messagingSenderId: "50695030714",
+    appId: "1:50695030714:web:2c4a11893424f20412bf83",
+    measurementId: "G-JWT3RXJ0BV"
+};
+
+// ==========================================
+// 2. URUCHOMIENIE FIREBASE
+// ==========================================
+
+firebase.initializeApp(firebaseConfig);
+
+const auth = firebase.auth();
+const database = firebase.database();
+
+// ==========================================
+// 3. IDENTYFIKATOR POKOJU
+// ==========================================
+
+function generateRoom() {
+    const bytes = crypto.getRandomValues(new Uint8Array(24));
+
+    return Array.from(bytes, byte =>
+        byte.toString(16).padStart(2, "0")
+    ).join("");
+}
+
+function getRoom() {
+    const params = new URLSearchParams(
+        window.location.hash.substring(1)
+    );
+
+    let room = params.get("room");
+
+    if (!room) {
+        room = localStorage.getItem("synctext_room");
+
+        if (!room) {
+            room = generateRoom();
+        }
+
+        window.history.replaceState(
+            null,
+            "",
+            window.location.pathname +
+            window.location.search +
+            "#room=" + room
+        );
+    }
+
+    localStorage.setItem("synctext_room", room);
+
+    return room;
+}
+
+const room = getRoom();
+
+const textArea = document.getElementById("text");
+const status = document.getElementById("status");
+const roomId = document.getElementById("roomId");
+
+roomId.textContent = room;
+
+// ==========================================
+// 4. ZMIENNE
+// ==========================================
+
+let roomRef = null;
+let ready = false;
+let saveTimer = null;
+let latestRemoteText = "";
+
+// ==========================================
+// 5. STATUS
+// ==========================================
+
+function setStatus(message, color) {
+    status.textContent = message;
+    status.style.color = color;
+}
+
+// ==========================================
+// 6. LOGOWANIE I POŁĄCZENIE
+// ==========================================
+
+auth.signInAnonymously()
+
+.then(() => {
+
+    roomRef = database.ref("rooms/" + room);
+
+    roomRef.on("value", snapshot => {
+
+        const data = snapshot.val();
+
+        const remoteText =
+            data && typeof data.text === "string"
+            ? data.text
+            : "";
+
+        latestRemoteText = remoteText;
+
+        if (textArea.value !== remoteText) {
+            textArea.value = remoteText;
+        }
+
+        ready = true;
+        textArea.disabled = false;
+
+        setStatus(
+            "🟢 Połączono! Synchronizacja aktywna",
+            "#4ade80"
+        );
+
+    }, error => {
+
+        setStatus(
+            "🔴 Błąd odczytu: " + error.message,
+            "#f87171"
+        );
+
+    });
+
+})
+
+.catch(error => {
+
+    setStatus(
+        "🔴 Błąd logowania: " + error.message,
+        "#f87171"
+    );
+
+});
+
+// ==========================================
+// 7. AUTOMATYCZNE ZAPISYWANIE
+// ==========================================
+
+textArea.addEventListener("input", () => {
+
+    if (!ready || !roomRef) return;
+
+    clearTimeout(saveTimer);
+
+    setStatus(
+        "🟡 Zapisywanie tekstu...",
+        "#fbbf24"
+    );
+
+    saveTimer = setTimeout(() => {
+
+        const value = textArea.value;
+
+        roomRef.update({
+            text: value,
+            updatedAt: firebase.database.ServerValue.TIMESTAMP
+        })
+
+        .then(() => {
+
+            setStatus(
+                "🟢 Tekst zsynchronizowany!",
+                "#4ade80"
+            );
+
+        })
+
+        .catch(error => {
+
+            setStatus(
+                "🔴 Błąd zapisu: " + error.message,
+                "#f87171"
+            );
+
+        });
+
+    }, 350);
+
+});
+
+// ==========================================
+// 8. KOPIOWANIE TEKSTU
+// ==========================================
+
+async function copyText() {
+
+    const value = textArea.value;
+
+    if (!value) {
+        setStatus("🟡 Brak tekstu do skopiowania", "#fbbf24");
+        return;
+    }
+
+    try {
+
+        await navigator.clipboard.writeText(value);
+
+        setStatus(
+            "📋 Skopiowano tekst!",
+            "#4ade80"
+        );
+
+    } catch (error) {
+
+        textArea.select();
+
+        const success = document.execCommand("copy");
+
+        setStatus(
+            success ? "📋 Skopiowano tekst!" : "🔴 Nie udało się skopiować",
+            success ? "#4ade80" : "#f87171"
+        );
+
+    }
+
+}
+
+// ==========================================
+// 9. CZYSZCZENIE SCHOWKA
+// ==========================================
+
+async function clearText() {
+
+    if (!confirm("Czy na pewno chcesz wyczyścić schowek na wszystkich urządzeniach?")) {
+        return;
+    }
+
+    if (!roomRef || !ready) return;
+
+    clearTimeout(saveTimer);
+
+    try {
+
+        await roomRef.update({
+            text: "",
+            updatedAt: firebase.database.ServerValue.TIMESTAMP
+        });
+
+        textArea.value = "";
+
+        setStatus(
+            "🗑 Schowek został wyczyszczony!",
+            "#4ade80"
+        );
+
+    } catch (error) {
+
+        setStatus(
+            "🔴 Nie udało się wyczyścić schowka",
+            "#f87171"
+        );
+
+    }
+
+}
+
+// ==========================================
+// 10. UDOSTĘPNIANIE LINKU
+// ==========================================
+
+async function shareLink() {
+
+    const url = window.location.href;
+
+    try {
+
+        if (navigator.share) {
+
+            await navigator.share({
+                title: "Mój SyncText",
+                text: "Otwórz mój wspólny schowek!",
+                url: url
+            });
+
+        } else {
+
+            await navigator.clipboard.writeText(url);
+
+            alert(
+                "Link skopiowany! Wyślij go na drugie urządzenie."
+            );
+
+        }
+
+    } catch (error) {
+
+        if (error.name !== "AbortError") {
+            alert("Nie udało się udostępnić linku.");
+        }
+
+    }
+
+}
+
+</script>
+
+</body>
+</html>
